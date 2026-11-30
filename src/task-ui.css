@@ -1,0 +1,430 @@
+/* Панель завдань (стоїть у тому ж місці, що й панель правил, і користується її заголовком) */
+
+.task-panel {
+  bottom: auto;
+  max-height: calc(100% - 108px);
+}
+
+.task-body {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.task-title {
+  font-family: var(--font-hand);
+  font-size: 27px;
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.task-text {
+  margin: 0;
+  font-family: var(--font-math);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink);
+  white-space: pre-line;
+}
+
+.task-hint {
+  font-size: 13.5px;
+  color: var(--ink-soft);
+}
+
+.task-section {
+  margin-top: 2px;
+  font-family: var(--font-hand);
+  font-size: 18px;
+  color: var(--ink-soft);
+}
+
+.task-input {
+  width: 100%;
+  padding: 7px 11px;
+  border: 1px solid var(--panel-edge);
+  border-radius: 10px;
+  background: rgba(255, 252, 240, 0.9);
+  color: var(--ink);
+  font-family: var(--font-math);
+  font-size: 15px;
+  outline: none;
+  transition: border-color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out);
+}
+
+.task-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(47, 93, 158, 0.12);
+}
+
+.task-input:disabled {
+  background: rgba(63, 125, 78, 0.1);
+  color: var(--green);
+}
+
+.task-textarea {
+  min-height: 70px;
+  resize: vertical;
+}
+
+/* Поле відповіді з одиницею всередині */
+.task-field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.task-field .task-input {
+  padding-right: 52px;
+}
+
+.task-unit {
+  position: absolute;
+  right: 11px;
+  font-family: var(--font-math);
+  font-size: 14px;
+  color: var(--ink-soft);
+  pointer-events: none;
+}
+
+.task-unit-input {
+  position: absolute;
+  right: 6px;
+  width: 42px;
+  padding: 2px 4px;
+  border: none;
+  border-bottom: 1px dashed var(--panel-edge);
+  background: transparent;
+  color: var(--ink-soft);
+  font-family: var(--font-math);
+  font-size: 14px;
+  text-align: center;
+  outline: none;
+}
+
+.task-unit-input:focus {
+  border-bottom-color: var(--accent);
+}
+
+.task-answer-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.task-select {
+  flex-shrink: 0;
+  padding: 6px 6px;
+  border: 1px solid var(--panel-edge);
+  border-radius: 10px;
+  background: rgba(255, 252, 240, 0.9);
+  color: var(--ink);
+  font-size: 14px;
+}
+
+/* Питання: у режимі учня й вчителя */
+.task-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.task-part {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 10px 10px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: rgba(255, 252, 240, 0.55);
+  transition: background var(--t-fast), border-color var(--t-fast);
+}
+
+.task-part.is-edit.is-active {
+  border-color: rgba(47, 93, 158, 0.3);
+  background: rgba(255, 252, 240, 0.95);
+}
+
+.task-part.is-solved {
+  border-color: rgba(63, 125, 78, 0.3);
+  background: rgba(63, 125, 78, 0.08);
+}
+
+.task-part-label {
+  font-family: var(--font-hand);
+  font-size: 19px;
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.task-add {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Прогрес */
+.task-progress {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.task-progress-bar {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(96, 82, 55, 0.16);
+}
+
+.task-progress-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--green);
+  transition: width 420ms var(--ease-spring);
+}
+
+.task-progress-label {
+  font-family: var(--font-math);
+  font-size: 13.5px;
+  color: var(--ink-soft);
+}
+
+.task-measures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.task-measures-label {
+  width: 100%;
+  font-size: 13.5px;
+  color: var(--ink-soft);
+}
+
+.task-make {
+  align-self: flex-start;
+  padding: 7px 16px;
+}
+
+.task-more {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.task-more[open] {
+  gap: 6px;
+}
+
+.task-more summary {
+  cursor: pointer;
+  padding: 2px 0;
+  list-style: none;
+}
+
+.task-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.task-more summary::before {
+  content: "▸ ";
+}
+
+.task-more[open] summary::before {
+  content: "▾ ";
+}
+
+.task-more[open] > .task-textarea {
+  margin-top: 6px;
+}
+
+.task-linkbox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.task-link-btn {
+  flex-shrink: 0;
+  padding: 3px 11px;
+  border: 1px solid rgba(47, 93, 158, 0.3);
+  border-radius: 999px;
+  background: rgba(47, 93, 158, 0.1);
+  color: var(--accent-deep);
+  font-size: 14px;
+  transition: background var(--t-fast) var(--ease-out);
+}
+
+.task-link-btn:hover:not(:disabled) {
+  background: rgba(47, 93, 158, 0.18);
+}
+
+.task-link-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.task-icon-btn {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-soft);
+}
+
+.task-icon-btn:hover {
+  color: var(--ink);
+  background: rgba(255, 252, 240, 0.9);
+}
+
+.task-actions .task-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.task-note {
+  font-size: 13.5px;
+  color: var(--accent-deep);
+}
+
+.task-divider {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--panel-edge);
+}
+
+.task-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+/* Підказки й розв'язок */
+.task-hints {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 0;
+  padding: 8px 12px 8px 28px;
+  border-left: 3px solid var(--accent);
+  border-radius: 4px 10px 10px 4px;
+  background: rgba(47, 93, 158, 0.08);
+  font-family: var(--font-math);
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--ink);
+  animation: kindRowIn 240ms var(--ease-out) both;
+}
+
+.task-solution {
+  padding: 8px 12px;
+  border-left: 3px solid var(--green);
+  border-radius: 4px 10px 10px 4px;
+  background: rgba(63, 125, 78, 0.08);
+  animation: kindRowIn 240ms var(--ease-out) both;
+}
+
+.task-solution-title {
+  font-family: var(--font-hand);
+  font-size: 18px;
+  color: var(--green);
+}
+
+/* Результати */
+.task-result {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  font-size: 15px;
+  animation: popIn 320ms var(--ease-spring) both;
+}
+
+.task-result.is-ok {
+  background: rgba(63, 125, 78, 0.16);
+  color: var(--green);
+}
+
+.task-result.is-bad,
+.task-result.is-invalid {
+  background: rgba(160, 59, 59, 0.1);
+  color: var(--red);
+  animation: errShake 380ms var(--ease-out) both;
+}
+
+.task-result.is-unit {
+  background: rgba(194, 136, 42, 0.14);
+  color: #8a5c12;
+  animation: errShake 380ms var(--ease-out) both;
+}
+
+.task-done {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(63, 125, 78, 0.16);
+  color: var(--green);
+  animation: popIn 360ms var(--ease-spring) both;
+}
+
+.task-done div {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.task-done strong {
+  font-family: var(--font-hand);
+  font-size: 21px;
+  font-weight: 400;
+}
+
+.task-done span {
+  font-size: 13.5px;
+  opacity: 0.85;
+}
+
+.gusine .island-btn.has-dot {
+  position: relative;
+}
+
+.gusine .island-btn.has-dot::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 0 2px var(--panel);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-progress-bar span {
+    transition: none;
+  }
+}

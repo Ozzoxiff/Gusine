@@ -1,0 +1,352 @@
+/* Анімації інтерфейсу Gusine.
+   Підключається з Workspace.tsx. Селектори з префіксом .gusine
+   свідомо специфічніші за index.css, тож порядок імпорту не важливий. */
+
+/* ───────────── Панель-острів ───────────── */
+
+.gusine .floating-island {
+  animation: islandIn 520ms var(--ease-spring) both;
+}
+
+@keyframes islandIn {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.gusine .island-btn:active,
+.gusine .kind-pill:active,
+.gusine .island-icon:active {
+  transform: scale(0.94);
+}
+
+/* ───────────── Плаваючий індикатор активної кнопки ───────────── */
+
+.mode-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.has-slider {
+  position: relative;
+}
+
+.has-slider > .island-btn,
+.has-slider > .kind-pill {
+  position: relative;
+  z-index: 1;
+}
+
+.slider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  will-change: transform, width;
+}
+
+.slider.is-ready {
+  transition:
+    transform 380ms var(--ease-spring),
+    width 380ms var(--ease-spring),
+    height 240ms var(--ease-out),
+    opacity 150ms linear;
+}
+
+.mode-group .slider {
+  border-radius: 12px;
+  background: var(--accent);
+  border: 1px solid var(--accent-deep);
+  box-shadow: var(--shadow-1);
+}
+
+.kind-switcher .slider {
+  border-radius: 10px;
+  background: rgba(47, 93, 158, 0.14);
+  border: 1px solid rgba(47, 93, 158, 0.28);
+}
+
+/* Активна кнопка більше не фарбується сама: це робить індикатор */
+.gusine .has-slider .island-btn.is-active,
+.gusine .has-slider .island-btn.is-active:hover {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: #f8f2e2;
+}
+
+.gusine .has-slider .kind-pill.is-active,
+.gusine .has-slider .kind-pill.is-active:hover {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent-deep);
+}
+
+/* ───────────── Кнопки, що виїжджають у панель ───────────── */
+
+.slot {
+  display: grid;
+  grid-template-columns: 0fr;
+  margin-left: -4px; /* скасовує gap панелі, поки слот закритий */
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-columns 240ms var(--ease-out),
+    margin-left 240ms var(--ease-out),
+    opacity 200ms linear,
+    visibility 0s linear 240ms;
+}
+
+.slot[data-open="true"] {
+  grid-template-columns: 1fr;
+  margin-left: 0;
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.slot-inner {
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Лічильник «цокає», коли змінюється кількість об'єктів */
+.gusine .island-counter.is-tick {
+  display: inline-block;
+  animation: counterTick 340ms var(--ease-out);
+}
+
+@keyframes counterTick {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.4);
+    color: var(--accent);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* ───────────── Випливаючі панелі над островом ───────────── */
+
+/* Панель, що йде, і панель, що приходить, лежать в одній клітинці: це кросфейд без стрибків */
+.island-stage {
+  display: grid;
+  justify-items: center;
+  align-items: end;
+}
+
+.island-stage > * {
+  grid-area: 1 / 1;
+}
+
+.gusine .func-popover,
+.gusine .kind-switcher {
+  transform-origin: 50% 100%;
+  animation: popIn 280ms var(--ease-spring) both;
+}
+
+.gusine .func-popover[data-state="closed"],
+.gusine .kind-switcher[data-state="closed"] {
+  animation: popOut 170ms var(--ease-out) both;
+  pointer-events: none;
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes popOut {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+/* Помилка виразу «труситься» щоразу, коли побудова не вдалась */
+.gusine .func-err {
+  display: block;
+  animation: errShake 380ms var(--ease-out) both;
+}
+
+@keyframes errShake {
+  0% {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  30% {
+    opacity: 1;
+    transform: translateX(6px);
+  }
+  55% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ───────────── Підказка чернетки ───────────── */
+
+.gusine .draft-hint {
+  transform: none;
+  translate: -50% 0;
+  animation: hintIn 300ms var(--ease-spring) both;
+}
+
+@keyframes hintIn {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.gusine .finish-btn {
+  animation: btnPop 320ms var(--ease-spring) both;
+}
+
+@keyframes btnPop {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ───────────── Список об'єктів ───────────── */
+
+.gusine .object-list {
+  transform-origin: 100% 0;
+  animation: panelIn 320ms var(--ease-spring) both;
+}
+
+.gusine .object-list[data-state="closed"] {
+  animation: panelOut 200ms var(--ease-out) both;
+  pointer-events: none;
+}
+
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes panelOut {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+
+.gusine .object-row {
+  animation: rowIn 280ms var(--ease-out) both;
+}
+
+.gusine .object-row.is-leaving {
+  animation: rowOut 200ms var(--ease-out) both;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+@keyframes rowIn {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rowOut {
+  from {
+    opacity: 1;
+    max-height: 32px;
+  }
+  60% {
+    opacity: 0;
+  }
+  to {
+    opacity: 0;
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    transform: translateX(14px);
+  }
+}
+
+/* ───────────── Калькулятор ───────────── */
+
+/* Позицію задає властивість translate (з CalculatorPanel), тому transform вільний для анімації */
+.gusine .calculator-panel {
+  transform-origin: 0 0;
+  animation: calcIn 340ms var(--ease-spring) both;
+}
+
+.gusine .calculator-panel[data-state="closed"] {
+  animation: calcOut 190ms var(--ease-out) both;
+  pointer-events: none;
+}
+
+@keyframes calcIn {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes calcOut {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+}

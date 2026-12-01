@@ -36,11 +36,13 @@ export interface FnMark {
   kind: "root" | "min" | "max" | "y0";
 }
 
+export type ConstructKind = string;
+
 export interface CanvasDisplayOptions {
   labels: boolean;
   lengths: boolean;
   angles: boolean;
-  ticks: boolean;
+  ticks?: boolean;
 }
 
 interface CanvasProps {
@@ -58,6 +60,12 @@ interface CanvasProps {
   onMoveObject: (id: number, dx: number, dy: number, pointIndex?: number) => void;
   display: CanvasDisplayOptions;
   fnMarks: FnMark[];
+  /** у режимі завдання креслення можна оглядати, але не змінювати */
+  readOnly?: boolean;
+  /** дозвіл перетягувати об'єкти (спільний урок) */
+  allowMove?: boolean;
+  /** дозвіл додавати нові об'єкти (спільний урок) */
+  allowCreate?: boolean;
 }
 
 const TAU = Math.PI * 2;
@@ -722,6 +730,9 @@ export function Canvas({
   onMoveObject,
   display,
   fnMarks,
+  readOnly = false,
+  allowMove = true,
+  allowCreate = true,
 }: CanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -743,6 +754,9 @@ export function Canvas({
     fnMarks,
     metric,
     snapGeometry,
+    readOnly,
+    allowMove,
+    allowCreate,
   });
   live.current = {
     objects,
@@ -756,6 +770,9 @@ export function Canvas({
     fnMarks,
     metric,
     snapGeometry,
+    readOnly,
+    allowMove,
+    allowCreate,
   };
 
   const targetRef = useRef(view);
@@ -1094,13 +1111,15 @@ export function Canvas({
 
       const curStyle = dragging.current
         ? "grabbing"
-        : L.mode === "move"
-          ? hoverHit.current
-            ? "pointer"
-            : "grab"
-          : creating
-            ? "crosshair"
-            : "default";
+        : L.readOnly
+          ? "grab"
+          : L.mode === "move"
+            ? hoverHit.current
+              ? "pointer"
+              : "grab"
+            : creating
+              ? "crosshair"
+              : "default";
       if (cv.style.cursor !== curStyle) cv.style.cursor = curStyle;
 
       const badge = badgeRef.current;
@@ -1142,6 +1161,7 @@ export function Canvas({
     metric,
     annos,
     snapGeometry,
+    readOnly,
     schedule,
   ]);
 
@@ -1163,7 +1183,7 @@ export function Canvas({
     const p = localPoint(e);
     const { w, h } = live.current.size;
     const hit =
-      live.current.mode === "move"
+      live.current.mode === "move" && !live.current.readOnly && live.current.allowMove
         ? hitTest(p.x, p.y, live.current.objects, dv, w, h)
         : null;
 
@@ -1198,7 +1218,7 @@ export function Canvas({
         const dtm = Math.max(1, e.timeStamp - d.lt);
         d.lt = e.timeStamp;
 
-        if (d.targetObj && live.current.mode === "move") {
+        if (d.targetObj && live.current.mode === "move" && !live.current.readOnly && live.current.allowMove) {
           const current = live.current.objects.find(
             (object) => object.id === d.targetObj!.id
           );
@@ -1232,7 +1252,7 @@ export function Canvas({
           emit({ ...t, cx: t.cx - dxPx * t.scale, cy: t.cy + dyPx * t.scale });
         }
       }
-    } else if (live.current.mode === "move") {
+    } else if (live.current.mode === "move" && !live.current.readOnly && live.current.allowMove) {
       hoverHit.current = hitTest(p.x, p.y, live.current.objects, dispRef.current, w, h);
     } else {
       hoverHit.current = null;
@@ -1274,7 +1294,7 @@ export function Canvas({
       return;
     }
 
-    if (L.mode !== "construct") return;
+    if (L.readOnly || !L.allowCreate || L.mode !== "construct") return;
 
     if (SHAPES_BY_ID[L.constructKind]?.clicks === "variable" && L.draft.length > 0) {
       if (L.draft.length >= 3) {
@@ -1313,6 +1333,7 @@ export function Canvas({
         onClick={onClick}
         onDoubleClick={() => {
           if (
+            !live.current.readOnly &&
             live.current.mode === "construct" &&
             SHAPES_BY_ID[live.current.constructKind]?.clicks === "variable"
           ) {

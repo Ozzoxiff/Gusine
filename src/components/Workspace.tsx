@@ -21,6 +21,7 @@ import {
   MousePointer2,
   Shapes,
   Trash2,
+  Users,
   X,
 } from "lucide-react";
 import { Canvas, type ConstructKind, type FnMark } from "./Canvas";
@@ -28,6 +29,7 @@ import { CalculatorPanel } from "./CalculatorPanel";
 import { Inspector } from "./Inspector";
 import { RulesPanel } from "./RulesPanel";
 import { TaskPanel, type TaskDraft, type TaskMeasure } from "./TaskPanel";
+import { StudyPanel } from "./StudyPanel";
 import { ShapeIcon } from "./ShapeIcon";
 import { DEFAULT_VIEW, type Viewport } from "../lib/plot";
 import { analyze, compile, derivativeExpr } from "../lib/algebra";
@@ -45,9 +47,10 @@ import {
   type Display,
   type SavedScene,
 } from "../lib/storage";
-import { taskFromHash, type Task } from "../lib/task";
+import { resultFromHash, studyFromHash, taskFromHash, type Task, type TaskResult } from "../lib/task";
 import { DEFAULT_METRIC, UNIT_LABELS, type LengthUnit, type MetricConfig, type ModeId, type Pt, type SceneObject } from "../types";
 import { usePresence } from "../lib/usePresence";
+import { useStudySession } from "../lib/useStudySession";
 import "../animations.css";
 import "../geometry-ui.css";
 
@@ -144,7 +147,10 @@ export function Workspace() {
   const [calculatorOpen, setCalculatorOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [taskOpen, setTaskOpen] = useState(false);
+  const [studyOpen, setStudyOpen] = useState(false);
+  const [studyCode, setStudyCode] = useState("");
   const [task, setTask] = useState<Task | null>(null);
+  const [result, setResult] = useState<TaskResult | null>(null);
   const [taskKey, setTaskKey] = useState(0);
   const [rulesFocus, setRulesFocus] = useState<{ id: string | null; tick: number }>({ id: null, tick: 0 });
   const [menuOpen, setMenuOpen] = useState(false);
@@ -307,23 +313,43 @@ export function Workspace() {
   const startTask = useCallback(
     (t: Task) => {
       // власне креслення зберігаємо одразу: автозбереження з паузою не встигло б, а в завданні воно вимкнене
-      if (!task) saveScene(makeSaved());
+      if (!task && !result) saveScene(makeSaved());
       applyScene(t.scene);
       setTask(t);
+      setResult(null);
       setTaskKey((n) => n + 1);
       setTaskOpen(true);
       setRulesOpen(false);
+      setMode("move");
+      setDraft([]);
     },
-    [applyScene, makeSaved, task]
+    [applyScene, makeSaved, task, result]
+  );
+
+  /** Відкриває роботу учня на перевірку: показує креслення завдання в режимі перегляду */
+  const startResult = useCallback(
+    (r: TaskResult) => {
+      if (!task && !result) saveScene(makeSaved());
+      applyScene(r.task.scene);
+      setTask(r.task);
+      setResult(r);
+      setTaskKey((n) => n + 1);
+      setTaskOpen(true);
+      setRulesOpen(false);
+      setMode("move");
+      setDraft([]);
+    },
+    [applyScene, makeSaved, task, result]
   );
 
   /** Вихід із чужого завдання повертає власне креслення, яке не чіпали */
   const exitTask = useCallback(() => {
     applyScene(loadScene() ?? EMPTY_SCENE);
     setTask(null);
+    setResult(null);
     setTaskOpen(false);
     // без цього перезавантаження сторінки знову відкрило б завдання
-    if (window.location.hash.startsWith("#task=")) {
+    if (window.location.hash.startsWith("#task=") || window.location.hash.startsWith("#result=")) {
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
     }
   }, [applyScene]);
@@ -332,14 +358,86 @@ export function Workspace() {
     if (task) applyScene(task.scene);
   }, [task, applyScene]);
 
-  // Посилання виду …#task=… відкриває завдання одразу, і вставлене в уже відкриту сторінку теж
+  /* ───────────── спільний урок ───────────── */
+
+  const applyingRemoteScene = useRef(false);
+  const applyingRemoteTask = useRef(false);
+
+  const study = useStudySession({
+    onScene: (sc) => {
+      applyingRemoteScene.current = true;
+      applyScene(sc);
+    },
+    onTask: (t) => {
+      applyingRemoteTask.current = true;
+      if (!t) {
+        setTask(null);
+        setResult(null);
+        return;
+      }
+      applyingRemoteScene.current = true;
+      applyScene(t.scene);
+      setTask(t);
+      setResult(null);
+      setTaskKey((n) => n + 1);
+      setTaskOpen(true);
+      setRulesOpen(false);
+      setMode("move");
+      setDraft([]);
+    },
+    onPermissions: () => {
+      /* дозволи читаються зі стану сесії */
+    },
+  });
+
+  // Надсилаємо локальні зміни сцени учасникам уроку (із паузою, щоб не спамити)
+  useEffect(() => {
+    if (!study.role) return;
+    if (applyingRemoteScene.current) {
+      applyingRemoteScene.current = false;
+      return;
+    }
+    const t = window.setTimeout(() => study.pushScene(makeSaved()), 150);
+    return () => window.clearTimeout(t);
+  }, [objects, view, display, metric, constructKind, study.role, study.pushScene, makeSaved]);
+
+  // Завдання в уроку роздає лише вчитель
+  useEffect(() => {
+    if (!study.role) return;
+    if (applyingRemoteTask.current) {
+      applyingRemoteTask.current = false;
+      return;
+    }
+    study.pushTask(task);
+  }, [task, study.role, study.pushTask]);
+
+  // Посилання виду …#task=… або …#result=… відкривається одразу, і вставлене в уже відкриту сторінку теж
   const startTaskRef = useRef(startTask);
   startTaskRef.current = startTask;
+  const startResultRef = useRef(startResult);
+  startResultRef.current = startResult;
   useEffect(() => {
-    const open = () =>
+    const open = () => {
+      if (window.location.hash.startsWith("#study=")) {
+        const id = studyFromHash(window.location.hash);
+        if (id) {
+          setStudyCode(id);
+          setStudyOpen(true);
+          setTaskOpen(false);
+          setRulesOpen(false);
+        }
+        return;
+      }
+      if (window.location.hash.startsWith("#result=")) {
+        void resultFromHash(window.location.hash).then((r) => {
+          if (r) startResultRef.current(r);
+        });
+        return;
+      }
       void taskFromHash(window.location.hash).then((t) => {
         if (t) startTaskRef.current(t);
       });
+    };
     open();
     window.addEventListener("hashchange", open);
     return () => window.removeEventListener("hashchange", open);
@@ -363,6 +461,7 @@ export function Workspace() {
   /** Будує фігуру: для кожної вершини бере наявну точку або створює нову з назвою й кольором */
   const createShape = useCallback(
     (shape: ShapeDef, clicks: Pt[]) => {
+      if (study.role === "guest" && !study.permissions.canCreate) return;
       const built = shape.build(clicks);
       if (!built) return;
 
@@ -421,11 +520,12 @@ export function Workspace() {
       setObjects((prev) => [...prev, ...batch, obj]);
       setSelectedId(id);
     },
-    [objects, nextPointStyle]
+    [objects, nextPointStyle, study.role, study.permissions.canCreate]
   );
 
   /** Нова функція з параметрами; label лишається порожнім, тоді береться наступна літера f, g, h… */
   const createFunction = useCallback((e: string, scope: Record<string, number>, label?: string) => {
+    if (study.role === "guest" && !study.permissions.canCreate) return;
     const idx = fnCountRef.current++;
     const id = idRef.current++;
     const obj: SceneObject = {
@@ -440,7 +540,7 @@ export function Workspace() {
     };
     setObjects((prev) => [...prev, obj]);
     setSelectedId(id);
-  }, []);
+  }, [study.role, study.permissions.canCreate]);
 
   const handleAddDraftPoint = useCallback(
     (world: Pt) => {
@@ -532,6 +632,7 @@ export function Workspace() {
 
   /** Тягнемо точку: фігури на ній ідуть слідом. Тягнемо фігуру: рухаємо всі її вершини */
   const handleMoveObject = useCallback((id: number, dx: number, dy: number, pointIndex?: number) => {
+    if (study.role === "guest" && !study.permissions.canDraw) return;
     setObjects((prev) => {
       const target = prev.find((o) => o.id === id);
       if (!target || target.kind === "function") return prev;
@@ -552,15 +653,16 @@ export function Workspace() {
         moving.has(o.id) ? { ...o, points: [{ x: o.points[0].x + dx, y: o.points[0].y + dy }] } : o
       );
     });
-  }, []);
+  }, [study.role, study.permissions.canDraw]);
 
   const deleteObjects = useCallback(
     (ids: number[]) => {
+      if (study.role === "guest" && !study.permissions.canDraw) return;
       const gone = withDependents(objects, ids);
       setObjects((prev) => prev.filter((o) => !gone.has(o.id)));
       setSelectedId((cur) => (cur !== null && gone.has(cur) ? null : cur));
     },
-    [objects]
+    [objects, study.role, study.permissions.canDraw]
   );
 
   const removeSelected = useCallback(() => {
@@ -570,13 +672,14 @@ export function Workspace() {
   const removeObject = useCallback((id: number) => deleteObjects([id]), [deleteObjects]);
 
   const clearAll = useCallback(() => {
+    if (study.role === "guest" && !study.permissions.canDraw) return;
     setObjects([]);
     setDraft([]);
     setSelectedId(null);
     labelCountRef.current = 0;
     colorCountRef.current = 0;
     fnCountRef.current = 0;
-  }, []);
+  }, [study.role, study.permissions.canDraw]);
 
   const resetView = useCallback(() => setView(DEFAULT_VIEW), []);
 
@@ -619,7 +722,11 @@ export function Workspace() {
       unit: m.label.startsWith("∠") ? "°" : m.label === "x" || m.label === "y" ? "" : m.label.includes("Площа") ? `${u}²` : u,
     }));
   }, [selected, metric]);
-  const buildTask = useCallback((d: TaskDraft): Task => ({ v: 2, ...d, scene: makeSaved() }), [makeSaved]);
+  const buildTask = useCallback((d: TaskDraft): Task => ({ v: 3, ...d, scene: makeSaved() }), [makeSaved]);
+  /** У режимах «перегляд» і «розв'язання» креслення не можна змінювати */
+  const taskReadOnly = result !== null || (task !== null && task.mode !== "edit");
+  // учитель у спільному уроці може показувати розв'язок навіть у заблокованому завданні
+  const editLocked = taskReadOnly && study.role !== "host";
 
   /** Калібрування: виділений відрізок має реальну довжину len (в поточних одиницях) */
   const segmentLength = selected?.kind === "segment" && selected.points.length >= 2 ? dist(selected.points[0], selected.points[1]) : null;
@@ -662,6 +769,7 @@ export function Workspace() {
 
       if ((event.ctrlKey || event.metaKey) && !typing) {
         // e.code, а не e.key: працює і в українській розкладці
+        if (editLocked) return;
         if (event.code === "KeyZ") {
           event.preventDefault();
           if (event.shiftKey) redo();
@@ -679,16 +787,16 @@ export function Workspace() {
         setDraft([]);
         setSelectedId(null);
         setMenuOpen(false);
-      } else if (event.key === "Enter" && mode === "construct" && def?.clicks === "variable" && !typing) {
+      } else if (event.key === "Enter" && mode === "construct" && def?.clicks === "variable" && !typing && !editLocked) {
         finishPolygon();
-      } else if ((event.key === "Backspace" || event.key === "Delete") && !typing) {
+      } else if ((event.key === "Backspace" || event.key === "Delete") && !typing && !editLocked) {
         removeSelected();
       }
     }
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mode, def, finishPolygon, removeSelected, undo, redo]);
+  }, [mode, def, finishPolygon, removeSelected, undo, redo, editLocked]);
 
   // Клік повз меню закриває його
   useEffect(() => {
@@ -718,6 +826,9 @@ export function Workspace() {
           display={display}
           fnMarks={fnMarks}
           metric={metric}
+          readOnly={taskReadOnly && study.role !== "host"}
+          allowMove={study.role !== "guest" || study.permissions.canDraw}
+          allowCreate={study.role !== "guest" || study.permissions.canCreate}
         />
 
         <RulesPanel
@@ -732,12 +843,25 @@ export function Workspace() {
           isOpen={taskOpen}
           onClose={() => setTaskOpen(false)}
           task={task}
+          result={result}
           taskKey={taskKey}
           onOpenTask={startTask}
+          onOpenResult={startResult}
           onExit={exitTask}
           onReset={resetTask}
           measures={taskMeasures}
           buildTask={buildTask}
+        />
+
+        <StudyPanel
+          isOpen={studyOpen}
+          onClose={() => setStudyOpen(false)}
+          session={study}
+          task={task}
+          initialCode={studyCode}
+          onStartHost={(name) => study.startHost(name, makeSaved(), task)}
+          onJoin={(code, name) => study.startGuest(code, name)}
+          onShareTask={() => study.pushTask(task)}
         />
 
         <CalculatorPanel
@@ -768,15 +892,17 @@ export function Workspace() {
           </div>
         )}
 
-        <Inspector
-          object={selected}
-          analysis={analysis}
-          metric={metric}
-          ruleChips={ruleChips}
-          onRule={openRule}
-          onScope={setScope}
-          onDerivative={addDerivative}
-        />
+        {(!taskReadOnly || study.role === "host") && (study.role !== "guest" || study.permissions.canDraw) && (
+          <Inspector
+            object={selected}
+            analysis={analysis}
+            metric={metric}
+            ruleChips={ruleChips}
+            onRule={openRule}
+            onScope={setScope}
+            onDerivative={addDerivative}
+          />
+        )}
 
         <div className="island-dock">
           {(funcP.mounted || kindP.mounted) && (
@@ -878,6 +1004,23 @@ export function Workspace() {
               <span>Завдання</span>
             </button>
 
+            <button
+              type="button"
+              className={"island-btn" + (studyOpen ? " is-active" : "") + (study.role ? " has-dot" : "")}
+              onClick={() => {
+                const next = !studyOpen;
+                setStudyOpen(next);
+                if (next) {
+                  setTaskOpen(false);
+                  setRulesOpen(false);
+                }
+              }}
+              title="Спільний урок"
+            >
+              <Users size={17} strokeWidth={1.9} />
+              <span>Урок</span>
+            </button>
+
             <span className="island-sep" />
 
             <SliderRow className="mode-group" activeKey={mode}>
@@ -899,6 +1042,7 @@ export function Workspace() {
                 className={"island-btn" + (mode === "construct" ? " is-active" : "")}
                 onClick={() => setMode("construct")}
                 title="Побудова фігур"
+                disabled={taskReadOnly && study.role !== "host"}
               >
                 <Shapes size={17} strokeWidth={1.9} />
                 <span>Побудова</span>
@@ -912,6 +1056,7 @@ export function Workspace() {
                   setDraft([]);
                 }}
                 title="Графік функції"
+                disabled={taskReadOnly && study.role !== "host"}
               >
                 <FunctionSquare size={17} strokeWidth={1.9} />
                 <span>Функція</span>
@@ -928,13 +1073,13 @@ export function Workspace() {
               <Maximize2 size={16} strokeWidth={1.8} />
             </button>
 
-            <Slot open={selectedId !== null}>
+            <Slot open={(!taskReadOnly || study.role === "host") && selectedId !== null && (study.role !== "guest" || study.permissions.canDraw)}>
               <button type="button" className="island-icon is-danger" onClick={removeSelected} title="Видалити вибране">
                 <Trash2 size={16} strokeWidth={1.8} />
               </button>
             </Slot>
 
-            <Slot open={objects.length > 0}>
+            <Slot open={(!taskReadOnly || study.role === "host") && objects.length > 0 && (study.role !== "guest" || study.permissions.canDraw)}>
               <button type="button" className="island-icon is-danger" onClick={clearAll} title="Очистити все">
                 <X size={16} strokeWidth={1.9} />
               </button>
@@ -959,10 +1104,10 @@ export function Workspace() {
               {menuP.mounted && (
                 <div className="menu-pop" role="menu" data-state={menuP.closing ? "closed" : "open"}>
                   <div className="menu-row-pair">
-                    <button type="button" className="menu-item" disabled={!canUndo} onClick={undo}>
+                    <button type="button" className="menu-item" disabled={taskReadOnly || !canUndo} onClick={undo}>
                       Скасувати <kbd>Ctrl Z</kbd>
                     </button>
-                    <button type="button" className="menu-item" disabled={!canRedo} onClick={redo}>
+                    <button type="button" className="menu-item" disabled={taskReadOnly || !canRedo} onClick={redo}>
                       Повторити <kbd>Ctrl ⇧ Z</kbd>
                     </button>
                   </div>
@@ -992,7 +1137,7 @@ export function Workspace() {
                   >
                     Зберегти у файл
                   </button>
-                  <button type="button" className="menu-item" onClick={() => fileRef.current?.click()}>
+                  <button type="button" className="menu-item" disabled={taskReadOnly} onClick={() => fileRef.current?.click()}>
                     Відкрити з файлу
                   </button>
                   <button
@@ -1019,7 +1164,7 @@ export function Workspace() {
             hidden
             onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) void importFile(f);
+              if (f && !taskReadOnly) void importFile(f);
               e.target.value = "";
             }}
           />
@@ -1032,6 +1177,7 @@ export function Workspace() {
         onSelect={setSelectedId}
         onRemove={removeObject}
         onToggleHidden={toggleHidden}
+        readOnly={taskReadOnly}
       />
     </div>
   );
@@ -1303,9 +1449,10 @@ interface ObjectListProps {
   onSelect: (id: number | null) => void;
   onRemove: (id: number) => void;
   onToggleHidden: (id: number) => void;
+  readOnly?: boolean;
 }
 
-function ObjectList({ objects, selectedId, onSelect, onRemove, onToggleHidden }: ObjectListProps) {
+function ObjectList({ objects, selectedId, onSelect, onRemove, onToggleHidden, readOnly = false }: ObjectListProps) {
   const panel = usePresence(objects.length > 0, 220);
   const rows = useRows(objects, 200);
 
@@ -1329,28 +1476,32 @@ function ObjectList({ objects, selectedId, onSelect, onRemove, onToggleHidden }:
         >
           <span className="object-dot" style={{ background: object.color }} />
           <span className="object-name">{shortName(object)}</span>
-          <button
-            type="button"
-            className="object-eye"
-            onClick={(event) => {
-              event.stopPropagation();
-              onToggleHidden(object.id);
-            }}
-            title={object.hidden ? "показати" : "сховати"}
-          >
-            {object.hidden ? <EyeOff size={14} /> : <Eye size={14} />}
-          </button>
-          <button
-            type="button"
-            className="object-remove"
-            onClick={(event) => {
-              event.stopPropagation();
-              onRemove(object.id);
-            }}
-            title="видалити"
-          >
-            ×
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              className="object-eye"
+              onClick={(event) => {
+                event.stopPropagation();
+                onToggleHidden(object.id);
+              }}
+              title={object.hidden ? "показати" : "сховати"}
+            >
+              {object.hidden ? <EyeOff size={14} /> : <Eye size={14} />}
+            </button>
+          )}
+          {!readOnly && (
+            <button
+              type="button"
+              className="object-remove"
+              onClick={(event) => {
+                event.stopPropagation();
+                onRemove(object.id);
+              }}
+              title="видалити"
+            >
+              ×
+            </button>
+          )}
         </div>
       ))}
     </div>

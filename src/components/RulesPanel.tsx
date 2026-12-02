@@ -131,9 +131,7 @@ export function RulesPanel({ isOpen, onClose, focusId, focusTick, prefill }: Rul
   const [openId, setOpenId] = useState<string | null>(null);
   const [valuesById, setValuesById] = useState<Record<string, Values>>({});
 
-  // Клік по чипу правила в картці властивостей: розкрити його й підставити числа фігури
   useEffect(() => {
-    if (!focusId) return;
     const rule = RULES.find((r) => r.id === focusId);
     if (!rule) return;
     setOpenId(focusId);

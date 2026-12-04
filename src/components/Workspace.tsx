@@ -18,7 +18,6 @@ import {
   EyeOff,
   FunctionSquare,
   Maximize2,
-  MousePointer2,
   Shapes,
   Trash2,
   Users,
@@ -1024,19 +1023,6 @@ export function Workspace() {
             <span className="island-sep" />
 
             <SliderRow className="mode-group" activeKey={mode}>
-              <button
-                type="button"
-                className={"island-btn" + (mode === "move" ? " is-active" : "")}
-                onClick={() => {
-                  setMode("move");
-                  setDraft([]);
-                }}
-                title="Вибір і переміщення"
-              >
-                <MousePointer2 size={17} strokeWidth={1.9} />
-                <span>Рух</span>
-              </button>
-
               <button
                 type="button"
                 className={"island-btn" + (mode === "construct" ? " is-active" : "")}
